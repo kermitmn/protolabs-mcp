@@ -28,6 +28,12 @@ async function getContext() {
       })
       .catch((err) => {
         contextPromise = null;
+        if (/ProcessSingleton|already in use|profile.*(lock|in use)|SingletonLock/i.test(err.message)) {
+          throw new Error(
+            'The Protolabs browser profile is already open in another protolabs-mcp process (e.g. `npm start` for Claude Code ' +
+              'while Claude Desktop is also running it). Stop the other one, or close its Chrome window, and try again.',
+          );
+        }
         throw err;
       });
   }

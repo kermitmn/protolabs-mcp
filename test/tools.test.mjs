@@ -20,7 +20,7 @@ test('exposes the expected tools', async () => {
   const { tools } = await listTools();
   assert.deepEqual(
     tools.map((t) => t.name).sort(),
-    ['click', 'close_browser', 'fill', 'get_dfm_feedback', 'get_order', 'get_quote', 'list_orders', 'list_quotes', 'login', 'open_page', 'read_page', 'screenshot', 'select_option', 'session_status', 'upload_file'],
+    ['click', 'close_browser', 'configure_part', 'fill', 'get_dfm_feedback', 'get_order', 'get_part_options', 'get_quote', 'list_orders', 'list_quotes', 'login', 'open_page', 'read_page', 'screenshot', 'select_option', 'session_status', 'start_new_quote', 'upload_cad', 'upload_file'],
   );
 });
 
@@ -48,4 +48,14 @@ test('quote lookups reject input that is not a quote number, id or URL', async (
   const { resolveQuoteId } = await import('../src/protolabs.mjs');
   await assert.rejects(resolveQuoteId(null, 'robot dog'), /not a quote number/);
   assert.equal(await resolveQuoteId(null, 'https://buildit.protolabs.com/quotes/1b41a206-d7db-4068-73b8-08df0ef18f2c/review'), '1b41a206-d7db-4068-73b8-08df0ef18f2c');
+});
+
+test('option matching: exact wins, unique partial is allowed, ambiguity is an error', async () => {
+  const { pickOne } = await import('../src/newquote.mjs');
+  const finishes = ['Black Dye', 'Black Dye (max. 430 x 280 x 260 mm)', 'Standard', 'Vapor Smooth', 'Vapor Smooth Dye Black'].map((text) => ({ text }));
+  assert.equal(pickOne(finishes, 'black dye', 'finish').text, 'Black Dye');
+  assert.equal(pickOne(finishes, 'standard', 'finish').text, 'Standard');
+  assert.equal(pickOne(finishes, 'max. 430', 'finish').text, 'Black Dye (max. 430 x 280 x 260 mm)');
+  assert.throws(() => pickOne(finishes, 'vapor', 'finish'), /more than one/);
+  assert.throws(() => pickOne(finishes, 'chrome', 'finish'), /No finish matches/);
 });

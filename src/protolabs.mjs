@@ -8,14 +8,14 @@ import { START_URL } from './browser.mjs';
 
 export const APP = new URL(START_URL).origin;
 
-async function load(page, path) {
+export async function load(page, path) {
   await page.goto(new URL(path, APP).toString(), { waitUntil: 'domcontentloaded' });
   await page.waitForLoadState('networkidle', { timeout: 15000 }).catch(() => {});
   await page.waitForTimeout(800);
 }
 
 // Waits until an element with this t-sel appears; false if it never does.
-async function waitFor(page, tsel, timeout = 15000) {
+export async function waitFor(page, tsel, timeout = 15000) {
   return page
     .locator(`[t-sel="${tsel}"]`)
     .first()
@@ -105,6 +105,13 @@ export async function readQuote(page, id) {
         line_total: t(card, 'TOTAL'),
         order_by_and_delivery: t(card, 'quote-line-item-order-by'),
         shipment: t(card, 'groupedShipment'),
+        // CNC (and some other) cards show the configuration as plain lines rather than labelled fields.
+        specs: (() => {
+          const sec = all(card, 'quote-line-item-part-section').find((x) => !x.querySelector('[t-sel="viewAdvisoriesOption"]'));
+          return sec ? sec.innerText.split('\n').map((l) => l.trim()).filter((l) => l && !/^(View Analysis|Configure Part|Upload Revision|Part Options)$/.test(l)) : [];
+        })(),
+        action_required: [...new Set(all(card, 'checklistItemAction').map((a) => a.innerText.replace(/\s+/g, ' ').trim()).filter(Boolean))],
+        delivery_options: all(card, 'delivery-option').map((d) => d.innerText.replace(/\s+/g, ' ').trim()),
       };
     });
     const summary = document.querySelector('[t-sel="quote-order-summary-panel"]') || document;
@@ -117,7 +124,8 @@ export async function readQuote(page, id) {
       notes: all(document, 'custom-requirement-note').map((n) => n.innerText.trim()),
       summary: {
         subtotal: t(summary, 'parts-price'),
-        shipping: all(summary, 'shipping').map((s) => s.innerText.replace(/\s+/g, ' ').trim()),
+        // Outermost "shipping" elements only (a price span sits inside each labelled row).
+        shipping: all(summary, 'shipping').filter((s) => !s.parentElement?.closest('[t-sel="shipping"]')).map((s) => s.innerText.replace(/\s+/g, ' ').trim()),
         estimated_tax: t(summary, 'tax'),
         total: t(summary, 'total'),
       },

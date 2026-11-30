@@ -2,3 +2,4 @@ node_modules/
 .browser-profile/
 .env
 *.har
+dist/

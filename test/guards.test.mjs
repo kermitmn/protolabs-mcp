@@ -59,10 +59,10 @@ test('upload files are checked before touching the browser', () => {
 });
 
 test('remove/delete/archive controls are flagged, ordinary ones are not', () => {
-  for (const l of ['Remove Part', 'Remove From Production Catalog', 'Archive', 'Delete', 'x removeQuoteLineItemOption', 'archiveProjectOption']) {
+  for (const l of ['Remove Part', 'Remove From Production Catalog', 'Archive', 'Delete', 'x removeQuoteLineItemOption', 'archiveProjectOption', 'Request for Quote', 'requestButton']) {
     assert.ok(isDestructiveLabel(l), l);
   }
-  for (const l of ['View Analysis', 'Configure Part', 'Duplicate Part', 'Rename Part', 'Checkout Now', 'quoteLineItemMenuOption']) {
+  for (const l of ['View Analysis', 'Configure Part', 'Duplicate Part', 'Rename Part', 'Checkout Now', 'quoteLineItemMenuOption', 'Review Quote', 'Get a new quote']) {
     assert.ok(!isDestructiveLabel(l), l);
   }
 });

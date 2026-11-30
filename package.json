@@ -5,7 +5,8 @@
   "main": "index.js",
   "scripts": {
     "test": "node --test test/",
-    "start": "node server.mjs"
+    "start": "node server.mjs",
+    "stdio": "node stdio.mjs"
   },
   "keywords": [],
   "author": "",

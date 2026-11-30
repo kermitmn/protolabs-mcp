@@ -63,8 +63,9 @@ export function isOrderCommitLabel(label) {
 
 // Removing/deleting/archiving is hard to undo, so click needs confirm: true, which Claude
 // sets only when the person asked for that specific removal.
-const DESTRUCTIVE_WORD = /\b(remove|delete|archive|discard|cancel)\b/i;
-const DESTRUCTIVE_TSEL = /(remove|delete|archive|discard|cancel)[A-Z]/; // camelCase t-sel, e.g. removeQuoteLineItemOption
+// "Request for Quote" sends the quote to Protolabs staff for a manual quote: also confirm-first.
+const DESTRUCTIVE_WORD = /\b(remove|delete|archive|discard|cancel)\b|\brequest (a |for )?quote\b/i;
+const DESTRUCTIVE_TSEL = /(remove|delete|archive|discard|cancel)[A-Z]|\brequestButton\b/; // camelCase t-sel, e.g. removeQuoteLineItemOption
 
 export function isDestructiveLabel(label) {
   const s = String(label ?? '');
@@ -82,7 +83,7 @@ export const CAD_EXTENSIONS = new Set([
   '.step', '.stp', '.iges', '.igs', '.sldprt', '.stl', '.x_t', '.x_b', '.ipt', '.prt',
   '.catpart', '.3dm', '.sat', '.par', '.dxf', '.dwg', '.zip',
 ]);
-export const MAX_UPLOAD_BYTES = 150 * 1024 * 1024;
+export const MAX_UPLOAD_BYTES = 125 * 1024 * 1024; // the Protolabs upload page's limit
 
 export function checkUploadFile(path) {
   if (!isAbsolute(path)) return `Use an absolute path (got "${path}").`;
@@ -95,6 +96,6 @@ export function checkUploadFile(path) {
     return `File not found: ${path}`;
   }
   if (!st.isFile()) return `Not a file: ${path}`;
-  if (st.size > MAX_UPLOAD_BYTES) return `File is ${(st.size / 1048576).toFixed(1)} MB; the limit is 150 MB.`;
+  if (st.size > MAX_UPLOAD_BYTES) return `File is ${(st.size / 1048576).toFixed(1)} MB; the limit is 125 MB.`;
   return null;
 }

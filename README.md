@@ -51,6 +51,28 @@ claude mcp list    # protolabs: ... ✔ Connected
 
 To use it from Claude Code sessions in any folder, add `--scope user` instead.
 
+## Claude Desktop (stdio)
+
+Claude Desktop starts the server itself through `stdio.mjs`: same tools, nothing listening
+on the network. It is registered in
+`~/Library/Application Support/Claude/claude_desktop_config.json`:
+
+```json
+"mcpServers": {
+  "protolabs": {
+    "command": "/Users/marckermisch/.local/share/fnm/aliases/default/bin/node",
+    "args": ["/Users/marckermisch/dev/protolabs-mcp/stdio.mjs"],
+    "env": { "PROTOLABS_PROFILE_DIR": "/Users/marckermisch/dev/protolabs-mcp/.browser-profile" }
+  }
+}
+```
+
+- `command` is the full path to Node (installed with fnm; the `default` alias path stays the same across Node upgrades). Desktop doesn't use your shell's PATH.
+- Quit and reopen Claude Desktop after changing the config.
+- Only one process can use the browser profile at a time, so don't run `npm start`
+  (Claude Code over HTTP) while Desktop is using the tools. You'll get a clear error if you do.
+- This works in the Desktop app only. claude.ai on the web and mobile can't reach a server on your Mac.
+
 ## Using it
 
 1. Ask Claude to sign you in to Protolabs. It calls `login`, and Chrome opens on the
@@ -71,6 +93,29 @@ payment details are left out):
 | `get_dfm_feedback` | manufacturing-analysis verdict and text per part (optionally one part) |
 | `list_orders` | order history: number, status, items, ordered/shipped dates, total |
 | `get_order` | one order's parts, prices, shipments (carrier + tracking) and totals |
+
+**New-quote tools** (change only a draft quote; never check out, order or Request for Quote):
+
+| tool | what it does |
+|---|---|
+| `start_new_quote` | pick project + service, upload CAD, wait for processing → new quote number and parts |
+| `upload_cad` | add CAD files to an existing quote |
+| `get_part_options` | a part's configuration fields (Material, Finish, Coating…) with current values and options |
+| `configure_part` | set fields (Material first; it unlocks the rest) and quantity |
+
+`get_quote` also returns each part's `action_required` items (e.g. "Choose or dismiss
+threading") and `delivery_options` with their price differences.
+
+## Skill: get-a-new-quote
+
+`skills/get-a-new-quote/` walks Claude through a new quote from a CAD file to a priced,
+configured quote, confirming choices with you and stopping before checkout.
+
+- Claude Code: linked at `~/.claude/skills/get-a-new-quote` (edits here apply directly).
+- Claude Desktop chats: package and save it with
+  `python -m scripts.package_skill skills/get-a-new-quote dist` (from the skill-creator
+  skill), then save `dist/get-a-new-quote.skill` from the file card or upload it in
+  Settings → Capabilities → Skills.
 
 Quotes are found by number (`5560-937`), id or URL. The readers target the app's
 `t-sel` test attributes in `src/protolabs.mjs`; if Protolabs renames one, fix it there.

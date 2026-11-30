@@ -1,9 +1,11 @@
 // Task-level tools: one call returns structured data instead of many clicks.
-// All are read-only. None changes a quote, approves advisories, or places an order.
+// The readers are read-only. The new-quote tools (start_new_quote, upload_cad, configure_part)
+// change only a draft quote. None checks out, places an order, or sends a Request for Quote.
 import { z } from 'zod';
 import { getPage } from './browser.mjs';
 import { isSignInUrl } from './guards.mjs';
 import { listRecentActivity, resolveQuoteId, readQuote, readDfm, listOrders, readOrder } from './protolabs.mjs';
+import { SERVICES, startNewQuote, uploadCad, getPartOptions, configurePart } from './newquote.mjs';
 
 const json = (data) => ({ content: [{ type: 'text', text: JSON.stringify(data, null, 2) }] });
 const fail = (t) => ({ content: [{ type: 'text', text: t }], isError: true });
@@ -84,5 +86,74 @@ export function registerTaskTools(server) {
       inputSchema: { order: z.string().min(3).describe('Order number like 6311-532') },
     },
     signedInTool(async (page, { order }) => readOrder(page, order)),
+  );
+
+  // ---- building a new quote (changes the person's draft quote; never orders or requests) ----
+
+  server.registerTool(
+    'start_new_quote',
+    {
+      title: 'Start a new quote',
+      description:
+        'Creates a new Protolabs quote: picks the project and service, uploads the CAD files (Protolabs creates the quote only on upload), ' +
+        'waits for processing, and returns the quote id, number and its parts. Next: get_part_options per part. ' +
+        'Ask the person for the file, service and project first if they did not say.',
+      inputSchema: {
+        service: z.enum(Object.keys(SERVICES)).describe('3dp = 3D Printing, cnc = CNC Machining, im = Injection Molding, sm = Sheet Metal'),
+        project: z.string().optional().describe('Name of an existing project (folder) to put the quote in'),
+        new_project: z.string().optional().describe('Name for a new project, instead of `project`'),
+        paths: z.array(z.string()).min(1).max(10).describe('Absolute paths to the CAD files on this Mac (up to 125 MB each)'),
+      },
+    },
+    signedInTool(async (page, args) => startNewQuote(page, args)),
+  );
+
+  server.registerTool(
+    'upload_cad',
+    {
+      title: 'Upload CAD to a quote',
+      description:
+        'Adds local CAD files (absolute paths, up to 125 MB each) to an existing quote, waits for processing, and returns the parts. ' +
+        'For a brand-new quote use start_new_quote, which uploads too. ' +
+        'Accepted types depend on the service (e.g. CNC takes STEP/IGES/SLDPRT/Parasolid but not STL).',
+      inputSchema: {
+        quote: quoteArg,
+        paths: z.array(z.string()).min(1).max(10).describe('Absolute paths to CAD files on this Mac'),
+      },
+    },
+    signedInTool(async (page, { quote, paths }) => uploadCad(page, await resolveQuoteId(page, quote), paths)),
+  );
+
+  server.registerTool(
+    'get_part_options',
+    {
+      title: 'Get a part\'s configuration options',
+      description:
+        "Selects one part on a quote's Configure page and returns its quantity and every configuration field (e.g. Material, Resolution, Finish, " +
+        'Orientation, Coating) with the current value, whether it is enabled yet, and the available options.',
+      inputSchema: {
+        quote: quoteArg,
+        part: z.string().optional().describe('Part file name (or a unique part of it); optional when the quote has one part'),
+      },
+    },
+    signedInTool(async (page, { quote, part }) => getPartOptions(page, await resolveQuoteId(page, quote), part)),
+  );
+
+  server.registerTool(
+    'configure_part',
+    {
+      title: 'Configure a part',
+      description:
+        'Sets a part\'s configuration on the Configure page: `settings` maps field names to option text, applied in order ' +
+        '(put Material first; it unlocks the other fields), plus an optional quantity. Use option names exactly as get_part_options lists them. ' +
+        'Changes apply immediately to the draft quote. Never orders, checks out or requests a manual quote.',
+      inputSchema: {
+        quote: quoteArg,
+        part: z.string().optional().describe('Part file name; optional when the quote has one part'),
+        settings: z.record(z.string(), z.string()).default({}).describe('e.g. {"Material": "PA 12 Black", "Resolution": "Normal Res", "Finish": "Standard"}'),
+        quantity: z.number().int().min(1).max(100000).optional(),
+      },
+    },
+    signedInTool(async (page, { quote, part, settings, quantity }) => configurePart(page, await resolveQuoteId(page, quote), part, settings, quantity)),
   );
 }
